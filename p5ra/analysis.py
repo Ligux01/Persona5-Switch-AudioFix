@@ -14,8 +14,8 @@ from scipy import signal
 EPS = 1e-12
 
 
-def load(path: Path) -> tuple[np.ndarray, int]:
-    data, sr = sf.read(str(path), dtype="float64", always_2d=True)
+def load(path: Path, dtype: str = "float64") -> tuple[np.ndarray, int]:
+    data, sr = sf.read(str(path), dtype=dtype, always_2d=True)
     return data, sr
 
 

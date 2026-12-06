@@ -15,7 +15,8 @@ $Pins = @(
   @('vgmstream',  'https://github.com/vgmstream/vgmstream/releases/download/r2168/vgmstream-win64.zip',     'zip', 'vgmstream'),
   @('VGAudioCli', 'https://github.com/Thealexbarney/VGAudio/releases/download/v2.2.1/VGAudioCli.exe',       'exe', 'vgaudio'),
   @('SonicAudioTools', 'https://github.com/blueskythlikesclouds/SonicAudioTools/releases/download/v1.0.1/SonicAudioTools.7z', '7z', 'sonicaudiotools'),
-  @('ffmpeg',     'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-gpl-8.1.zip', 'zip', 'ffmpeg')
+  @('hactool',    'https://github.com/SciresM/hactool/releases/download/1.4.0/hactool-1.4.0-win.zip', 'zip', 'hactool'),
+  @('ffmpeg',    'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-gpl-8.1.zip', 'zip', 'ffmpeg')
 )
 
 $script:Pending7z = @()

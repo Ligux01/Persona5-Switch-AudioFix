@@ -1,73 +1,23 @@
-# P5R Switch audio restoration
+# Persona 5 Royal (Switch) audio fix
 
-Tools to measure why Persona 5 Royal's Switch audio sounds muffled, then rebuild individual tracks at higher
-quality as a removable Atmosphère mod. No game audio is stored in this repo. Everything runs on files you dump
-from copies you own.
+Fixes two things on a modded Switch (Atmosphère):
 
-See [docs/research.md](docs/research.md) for the format notes, hypotheses and risks.
+1. **Music and sound effects too quiet compared with dialogue.**
+2. **Muffled music.** The Switch music is ~128 kbps and cut off around 16 kHz. This rebuilds every music track from the PC version at 256 kbps, full range.
 
-## Setup (once)
+## Volume fix only
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\setup_tools.ps1
-.\tools\venv\Scripts\python.exe -I .\scripts\selftest.py     # should end with ALL PASSED
-```
+1. Download [p5rcbt](https://github.com/Raytwo/p5rcbt/releases/download/v0.1.0/release.zip) and copy its contents to the root of your SD card.
+2. Copy this repo's `sd_card` folder contents to the root of your SD card (adds `p5r/cfg/cbt.toml`).
 
-Everything is installed inside `tools\` (git-ignored), including Python, and nothing system-wide.
+## Volume fix + HQ music
 
-> Keep game dumps **outside OneDrive** (e.g. `C:\P5R-Audio-Data\`). They are many GB, and copyrighted
-> files shouldn't sync to the cloud. All commands take explicit paths.
-
-## Workflow
+You need P5R on Steam, your own Switch dump of P5R (base + update `.nsp`) and `prod.keys` from your own Switch at `%USERPROFILE%\.switch\prod.keys`. No game files are included here.
 
 ```powershell
-# 1. Pull only the audio out of each version's CPKs (keeps folder paths)
-.\p5ra.ps1 cpk C:\P5R-Audio-Data\switch\romfs\CPK\ALL_USEU.CPK              # list
-.\p5ra.ps1 cpk C:\P5R-Audio-Data\switch\romfs\CPK\ALL_USEU.CPK -o C:\P5R-Audio-Data\switch_audio
-.\p5ra.ps1 cpk C:\P5R-Audio-Data\switch\romfs\CPK\PATCH1.CPK   -o C:\P5R-Audio-Data\switch_audio_patch
-
-# 2. Codec settings for every stream (bitrate, real coded bandwidth, HFR, cipher, loops)
-.\p5ra.ps1 headers C:\P5R-Audio-Data\switch_audio --csv out\switch_headers.csv
-.\p5ra.ps1 headers C:\P5R-Audio-Data\pc_audio     --csv out\pc_headers.csv
-
-# 3. Find Beneath the Mask (cue names come from the .acb next to the .awb)
-.\p5ra.ps1 list C:\P5R-Audio-Data\switch_audio\SOUND\BGM.AWB --grep mask
-
-# 4. Decode the same cue from both versions and compare
-.\p5ra.ps1 decode <switch .awb> -s <N> -o out\btm_switch.wav
-.\p5ra.ps1 decode <pc file>     -s <M> -o out\btm_pc.wav
-.\p5ra.ps1 compare out\btm_switch.wav out\btm_pc.wav -o out\compare_btm
-
-# 5. Build the replacement into COPIES of the AWB/ACB (aligns, keeps loops, re-encrypts, verifies)
-.\p5ra.ps1 build --source out\btm_pc.wav --container <switch .awb> --index <N-1> --acb <switch .acb> `
-                 --bitrate 256000 -o out\build_btm
-
-# 6. Lay it out as a removable p5rcbt mod
-.\p5ra.ps1 package --name BeneathTheMaskHQ --file out\build_btm\BGM.AWB=SOUND/BGM.AWB `
-                   --file out\build_btm\BGM.ACB=SOUND/BGM.ACB
+powershell -ExecutionPolicy Bypass -File .\scripts\make_hq_music.ps1 -Base "<P5R base>.nsp" -Update "<P5R update>.nsp"
 ```
 
-`list`/`decode` subsong numbers are 1-based. `build --index` is the 0-based AWB entry (`list` prints both).
+Copy everything inside `out\release\sd_card` to the root of your SD card.
 
-## What `build` checks before writing anything
-
-- The source lines up with the original (cross-correlation; refuses if correlation < 0.5).
-- The replacement's loop points, channel count and sample rate match the original.
-- It is encrypted with the right key + AWB subkey: vgmstream decodes the stream from the new AWB bit-identical to the plain encode.
-- Every other AWB entry is byte-identical, and IDs, alignment and subkey are unchanged.
-- The ACB copy's mirrored AWB header (and MD5, if present) are updated.
-- The input files are never written to.
-
-## Layout
-
-```
-p5ra/            toolkit (python -m p5ra)
-  criformats.py  HCA header + AFS2 parsers (read-only)
-  analysis.py    loudness (BS.1770), DR, spectrum, bandwidth
-  compare.py     alignment, spectral diff, coherence, plots + markdown report
-  build.py       encode / encrypt / splice / verify
-  package.py     p5rcbt mod layout + INSTALL.md
-scripts/         setup_tools.ps1, selftest.py
-docs/            research notes
-tools/ work/ out/   (git-ignored)
-```
+To uninstall, delete `atmosphere/contents/01005CA01580E000` and `p5r` from the SD card.

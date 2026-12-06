@@ -275,3 +275,59 @@ def streams_in_file(path: Path) -> list[StreamInfo]:
                 pass
             pos = data.find(b"AFS2", pos + 4)
     return out
+
+
+# ---------------------------------------------------------------- @UTF tables (ACB / ACF / CPK metadata)
+_UTF_TYPES = {0: ">B", 1: ">b", 2: ">H", 3: ">h", 4: ">I", 5: ">i", 6: ">Q", 7: ">q", 8: ">f", 9: ">d"}
+
+
+def parse_utf(buf: bytes, base: int = 0, nested: bool = True) -> tuple[str, list[dict]]:
+    """Read a CRI @UTF table into (table_name, rows). Data cells holding another @UTF table are
+    parsed recursively when nested=True (as {'@table': name, 'rows': [...]})."""
+    if buf[base:base + 4] != b"@UTF":
+        raise ValueError("not a @UTF table")
+    b = base + 8
+    (_ver, rows_off, str_off, data_off, name_off, ncol, row_w, nrow) = struct.unpack_from(">HHIIIHHI", buf, b)
+
+    def cstr(off):
+        s = b + str_off + off
+        return buf[s:buf.index(b"\0", s)].decode("utf-8", "replace")
+
+    def read(t, pos):
+        if t in _UTF_TYPES:
+            fmt = _UTF_TYPES[t]
+            return struct.unpack_from(fmt, buf, pos)[0], struct.calcsize(fmt)
+        if t == 0xA:
+            return cstr(struct.unpack_from(">I", buf, pos)[0]), 4
+        if t == 0xB:
+            off, size = struct.unpack_from(">II", buf, pos)
+            blob = buf[b + data_off + off:b + data_off + off + size]
+            if nested and blob[:4] == b"@UTF":
+                tn, r = parse_utf(blob)
+                return {"@table": tn, "rows": r}, 8
+            return blob, 8
+        raise ValueError(f"unknown UTF type {t}")
+
+    cols, pos = [], b + 0x18
+    for _ in range(ncol):
+        flags = buf[pos]
+        name = cstr(struct.unpack_from(">I", buf, pos + 1)[0])
+        pos += 5
+        storage, t = flags & 0xF0, flags & 0x0F
+        const = None
+        if storage == 0x30:
+            const, n = read(t, pos)
+            pos += n
+        cols.append((name, storage, t, const))
+    rows = []
+    for r in range(nrow):
+        p = b + rows_off + r * row_w
+        row = {}
+        for name, storage, t, const in cols:
+            if storage == 0x50:
+                row[name], n = read(t, p)
+                p += n
+            else:
+                row[name] = const
+        rows.append(row)
+    return cstr(name_off), rows

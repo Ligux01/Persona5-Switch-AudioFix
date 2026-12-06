@@ -141,6 +141,28 @@ def cmd_build(a):
         print(f"{len(r.warnings)} warning(s), see build_report.json")
 
 
+def cmd_make_mod(a):
+    from .batch import make_mod
+    from .build import BuildOptions
+    make_mod(Path(a.switch_romfs), Path(a.pc_cpk), Path(a.out), BuildOptions(bitrate=a.bitrate),
+             a.workers, a.only)
+
+
+def cmd_acf_volume(a):
+    from .acf import category_commands, get_category_volume, set_category_volume
+    data = Path(a.acf).read_bytes()
+    if a.set is None:
+        for name in category_commands(data):
+            v = get_category_volume(data, name)
+            if v is not None:
+                print(f"{name:12s} {v}")
+        return
+    out = set_category_volume(data, a.category, a.set)
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.out).write_bytes(out)
+    print(f"{a.category}: {get_category_volume(data, a.category)} -> {a.set}  (verified, 1 value changed) -> {a.out}")
+
+
 def cmd_package(a):
     from .package import package_p5rcbt
     files = []
@@ -209,6 +231,23 @@ def main(argv=None):
     s.add_argument("--key", type=int, default=T.P5R_SWITCH_HCA_KEY)
     s.add_argument("--gain", type=float, default=0.0, help="dB applied to the source")
     s.set_defaults(fn=cmd_build)
+
+    from .batch import default_workers
+    s = sub.add_parser("make-mod", help="rebuild ALL music from the PC version into an SD card folder")
+    s.add_argument("--switch-romfs", default="data/switch/romfs")
+    s.add_argument("--pc-cpk", default=r"C:\Program Files (x86)\Steam\steamapps\common\P5R\CPK")
+    s.add_argument("-o", "--out", default="out/release")
+    s.add_argument("--bitrate", type=int, default=256000)
+    s.add_argument("--workers", type=int, default=default_workers())
+    s.add_argument("--only", nargs="*", help="archive names, e.g. BGM_01 (default: all)")
+    s.set_defaults(fn=cmd_make_mod)
+
+    s = sub.add_parser("acf-volume",help="show or set a sound category's volume in a copy of the .acf")
+    s.add_argument("acf")
+    s.add_argument("--category", default="bgm")
+    s.add_argument("--set", type=int, help="new value (P5R: bgm 24, se/voice 30)")
+    s.add_argument("-o", "--out", help="output .acf (required with --set)")
+    s.set_defaults(fn=cmd_acf_volume)
 
     s = sub.add_parser("package", help="lay out built files as a removable p5rcbt mod")
     s.add_argument("--name", required=True)
