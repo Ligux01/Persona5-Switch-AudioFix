@@ -1,0 +1,16 @@
+# Third-party binaries (fetched by scripts/setup_tools.ps1)
+tools/*
+!tools/README.md
+# Game data and anything derived from it — never commit copyrighted assets
+data/
+work/
+out/
+*.cpk
+*.acb
+*.awb
+*.hca
+*.adx
+*.wav
+*.flac
+__pycache__/
+.venv/
